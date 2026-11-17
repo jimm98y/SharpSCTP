@@ -24,7 +24,7 @@
     </None>
   </ItemGroup>
 
-  <!-- the public API: listed in PublicAPI.*.txt, as SharpWebRTC does -->
+  <!-- the public API: listed in PublicAPI.*.txt, checked against the last release, and the version of what changed (doc/public-api.md) -->
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0" PrivateAssets="all" />
   </ItemGroup>
@@ -33,6 +33,10 @@
     <WarningsAsErrors>$(WarningsAsErrors);RS0017</WarningsAsErrors>
     <NoWarn>$(NoWarn);RS0026;RS0027</NoWarn>
     <EnablePackageValidation>true</EnablePackageValidation>
+    <!-- the last release: unset until there is one on nuget.org; then package validation compares with it, and the version has to say what changed -->
+    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
   </PropertyGroup>
+
+  <Import Project="..\PublicApi.targets" />
 
 </Project>

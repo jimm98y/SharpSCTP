@@ -1,0 +1,137 @@
+<Project>
+  <!--
+    Versioning of the public API (doc/public-api.md): the package's version has to say what changed in the API since the
+    last release, as semantic versioning has it.
+
+    - PackageValidationBaselineVersion is the last release. Unset, there is nothing to compare with, and only the API files
+      and the agreement of the target frameworks are checked.
+    - PublicAPI.Unshipped.txt holds what changed since that release: a line of "*REMOVED*" is a removal, any other an
+      addition. A CompatibilitySuppressions.xml is a breaking change package validation was told to accept.
+    - Of 1.0 on: a breaking change needs a new major version, an addition a new minor one, anything else a new patch.
+      Before 1.0: a breaking change needs a new minor version, anything else a new patch.
+
+    CheckPublicApiVersion runs before the package is made, so a build that packs fails of a version too low.
+    ShipPublicApi moves Unshipped into Shipped, as a release does: dotnet msbuild -t:ShipPublicApi
+  -->
+
+  <PropertyGroup>
+    <PublicApiShippedFile Condition="'$(PublicApiShippedFile)' == ''">$(MSBuildProjectDirectory)\PublicAPI.Shipped.txt</PublicApiShippedFile>
+    <PublicApiUnshippedFile Condition="'$(PublicApiUnshippedFile)' == ''">$(MSBuildProjectDirectory)\PublicAPI.Unshipped.txt</PublicApiUnshippedFile>
+    <PublicApiSuppressionFile Condition="'$(PublicApiSuppressionFile)' == ''">$(MSBuildProjectDirectory)\CompatibilitySuppressions.xml</PublicApiSuppressionFile>
+  </PropertyGroup>
+
+  <UsingTask TaskName="CheckPublicApiVersion" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Version ParameterType="System.String" Required="true" />
+      <Baseline ParameterType="System.String" />
+      <UnshippedFile ParameterType="System.String" Required="true" />
+      <SuppressionFile ParameterType="System.String" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        Func<string, int[]> parse = text =>
+        {
+            string core = text.Split('-', '+')[0];
+            string[] parts = core.Split('.');
+            int[] v = new int[3];
+            for (int i = 0; i < 3; i++)
+                if (i < parts.Length && !int.TryParse(parts[i], out v[i]))
+                    return null;
+            return parts.Length >= 1 && parts.Length <= 4 ? v : null;
+        };
+        string[] lines = File.Exists(UnshippedFile) ? File.ReadAllLines(UnshippedFile) : new string[0];
+        lines = lines.Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith("#")).ToArray();
+        int removals = lines.Count(l => l.StartsWith("*REMOVED*"));
+        int additions = lines.Length - removals;
+        bool suppressed = !string.IsNullOrEmpty(SuppressionFile) && File.Exists(SuppressionFile);
+        bool breaking = removals > 0 || suppressed;
+        string changes = breaking
+            ? (removals > 0 ? removals + " removed from the public API" : "") + (removals > 0 && suppressed ? ", and " : "") + (suppressed ? "breaking changes accepted in " + Path.GetFileName(SuppressionFile) : "")
+            : additions > 0 ? additions + " added to the public API" : "no change of the public API";
+
+        if (string.IsNullOrEmpty(Baseline))
+        {
+            Log.LogMessage(MessageImportance.Normal, "Public API: " + changes + "; no release to compare version " + Version + " with (PackageValidationBaselineVersion is not set).");
+            return true;
+        }
+        int[] version = parse(Version);
+        int[] baseline = parse(Baseline);
+        if (version == null || baseline == null)
+        {
+            Log.LogError(null, "APIVER001", null, UnshippedFile, 0, 0, 0, 0, "Version '" + Version + "' or baseline '" + Baseline + "' is not of major.minor.patch.");
+            return false;
+        }
+        Func<int[], int[], int> compare = (a, b) => a[0] != b[0] ? a[0].CompareTo(b[0]) : a[1] != b[1] ? a[1].CompareTo(b[1]) : a[2].CompareTo(b[2]);
+        string required;
+        bool ok;
+        if (breaking && baseline[0] >= 1)
+        {
+            required = (baseline[0] + 1) + ".0.0";
+            ok = version[0] > baseline[0];
+        }
+        else if (breaking || additions > 0 && baseline[0] >= 1)
+        {
+            required = baseline[0] + "." + (baseline[1] + 1) + ".0";
+            ok = version[0] > baseline[0] || version[0] == baseline[0] && version[1] > baseline[1];
+        }
+        else
+        {
+            required = baseline[0] + "." + baseline[1] + "." + (baseline[2] + 1);
+            ok = compare(version, baseline) > 0;
+        }
+        if (!ok)
+        {
+            Log.LogError(null, "APIVER002", null, UnshippedFile, 0, 0, 0, 0,
+                "Version " + Version + " is too low for the change since release " + Baseline + ": " + changes + ". It needs to be " + required + " or above (doc/public-api.md).");
+            return false;
+        }
+        Log.LogMessage(MessageImportance.Normal, "Public API: " + changes + " since " + Baseline + "; version " + Version + " is of it.");
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <UsingTask TaskName="ShipPublicApi" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <ShippedFile ParameterType="System.String" Required="true" />
+      <UnshippedFile ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.Collections.Generic" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        const string Removed = "*REMOVED*";
+        string[] shipped = File.Exists(ShippedFile) ? File.ReadAllLines(ShippedFile) : new string[0];
+        string[] unshipped = File.Exists(UnshippedFile) ? File.ReadAllLines(UnshippedFile) : new string[0];
+        // a header such as #nullable enable stays first, of both files
+        var headers = shipped.Concat(unshipped).Where(l => l.StartsWith("#")).Distinct().ToList();
+        var removed = new HashSet<string>(unshipped.Where(l => l.StartsWith(Removed)).Select(l => l.Substring(Removed.Length)));
+        var missing = removed.Where(r => !shipped.Contains(r)).ToList();
+        foreach (string r in missing)
+            Log.LogWarning("Removed but never shipped: " + r);
+        var lines = shipped.Where(l => l.Length > 0 && !l.StartsWith("#") && !removed.Contains(l))
+            .Concat(unshipped.Where(l => l.Length > 0 && !l.StartsWith("#") && !l.StartsWith(Removed)))
+            .Distinct()
+            .OrderBy(l => l, StringComparer.Ordinal)
+            .ToList();
+        File.WriteAllLines(ShippedFile, headers.Concat(lines));
+        File.WriteAllLines(UnshippedFile, headers);
+        Log.LogMessage(MessageImportance.High, "Shipped the public API: " + lines.Count + " lines in " + Path.GetFileName(ShippedFile) + ", of " + removed.Count + " removed; " + Path.GetFileName(UnshippedFile) + " is empty.");
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <!-- before the package is made; of a multi-targeted build, the outer build packs, so it runs once -->
+  <Target Name="CheckPublicApiVersion" BeforeTargets="GenerateNuspec" Condition="'$(IsPackable)' != 'false'">
+    <CheckPublicApiVersion Version="$(PackageVersion)" Baseline="$(PackageValidationBaselineVersion)"
+                           UnshippedFile="$(PublicApiUnshippedFile)" SuppressionFile="$(PublicApiSuppressionFile)" />
+  </Target>
+
+  <Target Name="ShipPublicApi">
+    <ShipPublicApi ShippedFile="$(PublicApiShippedFile)" UnshippedFile="$(PublicApiUnshippedFile)" />
+  </Target>
+</Project>

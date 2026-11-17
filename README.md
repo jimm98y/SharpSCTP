@@ -97,6 +97,9 @@ dotnet test src/SharpSCTP.Tests
 ```
 `TestAllocations` (net10.0) measures the bytes allocated per message in the steady state, through loss too, and fails above a few bytes. The other tests run two associations over a simulated network of delay, jitter, loss and duplication: the handshake (including crossing INITs and loss), ordering, fragmentation of messages up to 2 MiB, retransmission, partial reliability, stream reset, shutdown, abort, timeouts, heartbeats, zero checksum and message interleaving, plus the data channel layer on top.
 
+## Public API and versions
+The public API is listed in `src/SharpSCTP/PublicAPI.*.txt`, and the build checks it against the last release. The version has to say what changed, as semantic versioning has it: a breaking change needs a new major version, an addition a new minor one. See [doc/public-api.md](doc/public-api.md) for how to add to the API, remove from it, and release.
+
 ## Limits
 - Messages are delivered whole. One larger than `ReceiveWindow` still arrives, but only one chunk per round trip once the window fills, so keep the window above the largest message you accept.
 - Without message interleaving, which browsers do not offer today, a large message holds up the messages queued behind it on all streams.

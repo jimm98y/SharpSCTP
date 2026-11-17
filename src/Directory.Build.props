@@ -13,7 +13,12 @@
 		<RepositoryType>git</RepositoryType>
 		<PackageTags>sctp;webrtc;datachannel;dcep;netstandard20;net10</PackageTags>
 		<NeutralLanguage>en-US</NeutralLanguage>
-		<AssemblyVersion>1.0.0</AssemblyVersion>
+		<!-- of the API's compatibility, not of each release: it changes only of a breaking one, the major version, or before 1.0 the minor -->
+		<_VersionCore>$([System.Text.RegularExpressions.Regex]::Match('$(Version)', '^\d+\.\d+\.\d+').Value)</_VersionCore>
+		<_VersionMajor>$([System.Version]::Parse('$(_VersionCore)').Major)</_VersionMajor>
+		<_VersionMinor>$([System.Version]::Parse('$(_VersionCore)').Minor)</_VersionMinor>
+		<AssemblyVersion Condition="'$(_VersionMajor)' != '0'">$(_VersionMajor).0.0.0</AssemblyVersion>
+		<AssemblyVersion Condition="'$(_VersionMajor)' == '0'">0.$(_VersionMinor).0.0</AssemblyVersion>
 		<FileVersion>$(Version)</FileVersion>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<Description>SCTP and WebRTC data channels written in C#.</Description>
