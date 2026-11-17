@@ -1,0 +1,26 @@
+<Project>
+	<PropertyGroup>
+		<GeneratePackageOnBuild>False</GeneratePackageOnBuild>
+		<Nullable>disable</Nullable>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Title>$(ProjectName)</Title>
+		<Version>0.0.1</Version>
+		<Authors>Lukas Volf</Authors>
+		<Copyright>MIT</Copyright>
+		<PackageProjectUrl>https://github.com/jimm98y/SharpSCTP</PackageProjectUrl>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<RepositoryUrl>https://github.com/jimm98y/SharpSCTP</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
+		<PackageTags>sctp;webrtc;datachannel;dcep;netstandard20;net10</PackageTags>
+		<NeutralLanguage>en-US</NeutralLanguage>
+		<AssemblyVersion>1.0.0</AssemblyVersion>
+		<FileVersion>$(Version)</FileVersion>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<Description>SCTP and WebRTC data channels written in C#.</Description>
+		<LangVersion>14.0</LangVersion>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<PackageOutputPath>$(MSBuildThisFileDirectory)..\nugets</PackageOutputPath>
+	</PropertyGroup>
+</Project>
