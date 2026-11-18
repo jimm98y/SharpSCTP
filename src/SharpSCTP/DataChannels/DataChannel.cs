@@ -210,8 +210,34 @@ namespace SharpSCTP.DataChannels
             }
         }
 
-        /// <summary>The channel opened: messages may be sent.</summary>
-        public event EventHandler Opened;
+        /// <summary>
+        /// The channel opened: messages may be sent. A handler added once it has opened, while it is open, is called at once on
+        /// the thread that adds it, so none misses it however soon the channel opens.
+        /// </summary>
+        public event EventHandler Opened
+        {
+            add
+            {
+                bool opened;
+                lock (_openedLock)
+                {
+                    opened = _openedRaised;
+                    if (!opened)
+                        _opened += value;
+                }
+                if (opened && State == DataChannelState.Open)
+                    value?.Invoke(this, EventArgs.Empty);
+            }
+            remove
+            {
+                lock (_openedLock)
+                    _opened -= value;
+            }
+        }
+
+        private readonly object _openedLock = new object();
+        private EventHandler _opened;
+        private bool _openedRaised;
 
         public event EventHandler<DataChannelMessageEventArgs> MessageReceived;
 
@@ -234,7 +260,17 @@ namespace SharpSCTP.DataChannels
 
         public override string ToString() => "DataChannel " + Id + " '" + Label + "' " + State;
 
-        internal void RaiseOpened() => Opened?.Invoke(this, EventArgs.Empty);
+        internal void RaiseOpened()
+        {
+            EventHandler handlers;
+            lock (_openedLock)
+            {
+                _openedRaised = true;
+                handlers = _opened;
+                _opened = null;
+            }
+            handlers?.Invoke(this, EventArgs.Empty);
+        }
         internal void RaiseMessage(DataChannelMessageEventArgs e) => MessageReceived?.Invoke(this, e);
         internal void RaiseClosed() => Closed?.Invoke(this, EventArgs.Empty);
         internal void RaiseBufferedAmountLow() => BufferedAmountLow?.Invoke(this, EventArgs.Empty);

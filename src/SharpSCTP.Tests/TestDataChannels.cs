@@ -57,7 +57,7 @@ namespace SharpSCTP.Tests
                 var opened = new ManualResetEventSlim();
                 DataChannel channel = peers.Client.CreateDataChannel("chat", new DataChannelOptions { Protocol = "text" });
                 channel.Opened += (s, e) => opened.Set();
-                Assert.IsTrue(opened.Wait(10000) || channel.State == DataChannelState.Open);
+                Assert.IsTrue(opened.Wait(10000), "of a handler added once open, called as it is added");
                 Assert.AreEqual((ushort)0, channel.Id, "the DTLS client's ids are even");
 
                 Assert.IsTrue(peers.ReceivedAtServer.TryTake(out DataChannel remote, 10000));
@@ -108,6 +108,47 @@ namespace SharpSCTP.Tests
                 Assert.IsFalse(remoteB.Ordered);
                 Assert.AreEqual(2, remoteB.MaxRetransmits);
                 Assert.IsTrue(Wait.Until(() => a.State == DataChannelState.Open && b.State == DataChannelState.Open));
+            }
+        }
+
+        [TestMethod]
+        public void OpenedOfAChannelCreatedOnceEstablished()
+        {
+            using (var peers = new Peers())
+            {
+                // open as it is made: the handler added after is called at once, once
+                DataChannel channel = peers.Client.CreateDataChannel("now");
+                Assert.AreEqual(DataChannelState.Open, channel.State);
+                int opened = 0;
+                channel.Opened += (s, e) => opened++;
+                Assert.AreEqual(1, opened, "called as it is added");
+                channel.Opened += (s, e) => opened++;
+                Assert.AreEqual(2, opened, "each handler, once");
+                Assert.IsTrue(peers.ReceivedAtServer.TryTake(out _, 10000));
+                Thread.Sleep(100);
+                Assert.AreEqual(2, opened, "not raised again");
+            }
+        }
+
+        [TestMethod]
+        public void OpenedOfAChannelCreatedBeforeAndClosed()
+        {
+            using (var peers = new Peers(connect: false))
+            {
+                DataChannel channel = peers.Client.CreateDataChannel("before");
+                int early = 0, late = 0, closed = 0;
+                channel.Opened += (s, e) => Interlocked.Increment(ref early);
+                Assert.AreEqual(0, early, "not open yet");
+                peers.Pair.ConnectBoth();
+                Assert.IsTrue(Wait.Until(() => Volatile.Read(ref early) == 1));
+                channel.Opened += (s, e) => late++;
+                Assert.AreEqual(1, late, "added once open, called at once");
+                Assert.AreEqual(1, Volatile.Read(ref early), "once");
+
+                channel.Close();
+                Assert.IsTrue(Wait.Until(() => channel.State == DataChannelState.Closed));
+                channel.Opened += (s, e) => closed++;
+                Assert.AreEqual(0, closed, "of a channel closed, not called");
             }
         }
 

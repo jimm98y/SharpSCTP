@@ -23,7 +23,6 @@ using System;
 using System.Buffers;
 using System.Collections.Generic;
 using System.Text;
-using System.Threading.Tasks;
 
 namespace SharpSCTP.DataChannels
 {
@@ -33,9 +32,9 @@ namespace SharpSCTP.DataChannels
     /// client, odd of the server (RFC 8832 6), so the two sides never pick the same.
     /// </summary>
     /// <remarks>
-    /// Channel events are raised on the association's event thread, one at a time; a channel's <see cref="DataChannel.Opened"/>
-    /// of a channel created while the association is established is raised on the thread pool, as it would otherwise be raised
-    /// before the caller could subscribe to it.
+    /// Channel events are raised on the association's event thread, one at a time. A channel created while the association is
+    /// established opens before <see cref="CreateDataChannel"/> returns; a handler of its <see cref="DataChannel.Opened"/> added
+    /// after is called as it is added.
     /// </remarks>
     public sealed class DataChannelTransport : IDisposable
     {
@@ -137,7 +136,7 @@ namespace SharpSCTP.DataChannels
                 _channels[id] = channel;
             }
             if (Association.State == SctpState.Established)
-                Open(channel, true);
+                Open(channel);
             return channel;
         }
 
@@ -150,7 +149,7 @@ namespace SharpSCTP.DataChannels
             throw new InvalidOperationException("No stream ids are free.");
         }
 
-        private void Open(DataChannel channel, bool raiseLater)
+        private void Open(DataChannel channel)
         {
             lock (_lock)
             {
@@ -189,10 +188,9 @@ namespace SharpSCTP.DataChannels
                     return;
                 channel.State = DataChannelState.Open;
             }
-            if (raiseLater)
-                Task.Run(() => channel.RaiseOpened());
-            else
-                channel.RaiseOpened();
+            // of a channel created while the association is established, before any handler is added: those added after are
+            // called as they are
+            channel.RaiseOpened();
         }
 
         internal void Send(DataChannel channel, ReadOnlySpan<byte> data, bool binary)
@@ -299,7 +297,7 @@ namespace SharpSCTP.DataChannels
             }
             connecting.Sort((a, b) => a.Id.CompareTo(b.Id));
             foreach (DataChannel channel in connecting)
-                Open(channel, false);
+                Open(channel);
         }
 
         private void OnMessageReceived(object sender, SctpMessageEventArgs e)
