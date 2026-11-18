@@ -132,7 +132,7 @@ namespace SharpSCTP.Tests
             {
                 pair.ConnectA();
                 var received = Collect(pair.B);
-                int[] sizes = { 1, 1100, 1164, 1165, 1200, 5000, 65536, 256 * 1024, 1024 * 1024 + 3 };
+                int[] sizes = { 1, 1100, 1164, 1165, 1200, 5000, 65536, 256 * 1024, 1024 * 1024 - 3 };
                 for (int i = 0; i < sizes.Length; i++)
                     pair.A.Send(0, 53, Message(i, Math.Max(4, sizes[i])));
                 Assert.IsTrue(Wait.Until(() => received.Count == sizes.Length, 30000), "received " + received.Count);
@@ -173,7 +173,7 @@ namespace SharpSCTP.Tests
         [TestMethod]
         public void LargeMessageThroughLoss()
         {
-            // a window larger than the message: messages are delivered whole, so one larger than the window crawls, of zero-window probes
+            // a window larger than the message: messages are delivered whole, so one larger than the window aborts
             var options = AssociationPair.Fast();
             options.ReceiveWindow = 4 * 1024 * 1024;
             using (var pair = new AssociationPair(options, options, seed: 5))
@@ -186,6 +186,26 @@ namespace SharpSCTP.Tests
                 Assert.IsTrue(Wait.Until(() => received.Count == 1, 60000));
                 received.TryDequeue(out var m);
                 CollectionAssert.AreEqual(big, m.Data);
+            }
+        }
+
+        [TestMethod]
+        public void MessageLargerThanTheWindowAborts()
+        {
+            var options = AssociationPair.Fast();
+            options.ReceiveWindow = 64 * 1024;
+            using (var pair = new AssociationPair(options, options))
+            {
+                pair.ConnectA();
+                var received = Collect(pair.B);
+                SctpClosedEventArgs closedA = null, closedB = null;
+                pair.A.Closed += (s, e) => closedA = e;
+                pair.B.Closed += (s, e) => closedB = e;
+                pair.A.Send(0, 53, Message(1, 256 * 1024));
+                Assert.IsTrue(Wait.Until(() => closedA != null && closedB != null, 10000));
+                Assert.AreEqual(SctpCloseReason.Aborted, closedB.Reason);
+                Assert.AreEqual(SctpCloseReason.AbortedByPeer, closedA.Reason);
+                Assert.AreEqual(0, received.Count);
             }
         }
 

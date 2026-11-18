@@ -845,14 +845,14 @@ namespace SharpSCTP
             Raise(() => StateChanged?.Invoke(this, new SctpStateChangedEventArgs(old, state)));
         }
 
-        private void AbortLocally(string reason, SctpCloseReason closeReason = SctpCloseReason.Aborted)
+        private void AbortLocally(string reason, SctpCloseReason closeReason = SctpCloseReason.Aborted, ushort cause = ErrorCauseCode.UserInitiatedAbort)
         {
             if (_terminated)
                 return;
             // of COOKIE-WAIT, the peer's tag is not known: there is no one to tell
             if (HasTcb && _state != SctpState.CookieWait)
             {
-                BeginPacket(_peerTag).TryAdd(new AbortChunk(false, new List<ErrorCause> { ErrorCause.Text(ErrorCauseCode.UserInitiatedAbort, reason) }));
+                BeginPacket(_peerTag).TryAdd(new AbortChunk(false, new List<ErrorCause> { ErrorCause.Text(cause, reason) }));
                 EmitPacket(UseZeroChecksum);
             }
             Terminate(closeReason, reason ?? "aborted");

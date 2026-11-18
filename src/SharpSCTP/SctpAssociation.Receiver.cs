@@ -94,7 +94,7 @@ namespace SharpSCTP
             if (Serial.Gt(tsn, _cumulativeTsnReceived + (uint)_options.ReceiveWindow + 65536))
                 return true; // far beyond any window: of a peer confused, not acknowledged
 
-            // RFC 9260 6.2: of no room, a chunk beyond all received is dropped; the next in sequence always fits, so a message larger than the window still completes
+            // RFC 9260 6.2: of no room, a chunk beyond all received is dropped; the next in sequence is taken, and aborts below if it cannot be held
             if (_receiveBuffered + payload.Length > _options.ReceiveWindow && tsn != _cumulativeTsnReceived + 1 && Serial.Gt(tsn, HighestTsnReceived))
             {
                 if (Logging)
@@ -147,6 +147,12 @@ namespace SharpSCTP
             }
             else
             {
+                // as dcsctp: nothing is deliverable to make room, so a message larger than the window would never complete
+                if (_receiveBuffered + payload.Length > _options.ReceiveWindow)
+                {
+                    AbortLocally("a message larger than the receive window, " + _options.ReceiveWindow + " bytes", cause: ErrorCauseCode.OutOfResource);
+                    return true;
+                }
                 DataChunk fragment = _fragmentPool.Count > 0 ? _fragmentPool.Pop() : new DataChunk();
                 fragment.IsIData = idata;
                 fragment.Tsn = tsn;

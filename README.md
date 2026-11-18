@@ -101,7 +101,7 @@ dotnet test src/SharpSCTP.Tests
 The public API is listed in `src/SharpSCTP/PublicAPI.*.txt`, and the build checks it against the last release. The version has to say what changed, as semantic versioning has it: a breaking change needs a new major version, an addition a new minor one. See [doc/public-api.md](doc/public-api.md) for how to add to the API, remove from it, and release.
 
 ## Limits
-- Messages are delivered whole. One larger than `ReceiveWindow` still arrives, but only one chunk per round trip once the window fills, so keep the window above the largest message you accept.
+- Messages are delivered whole, so one larger than `ReceiveWindow` cannot be received: the association aborts, as Chrome's does. Keep the window above the largest message you accept, and advertise `a=max-message-size` no larger.
 - Without message interleaving, which browsers do not offer today, a large message holds up the messages queued behind it on all streams.
 - No SCTP-AUTH, ASCONF, ECN or multihoming. Over DTLS on one ICE pair, WebRTC needs none of them.
 - Incoming and SSN/TSN reset requests and Add Incoming Streams requests are answered "denied"; WebRTC does not use them.

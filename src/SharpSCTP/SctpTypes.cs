@@ -64,7 +64,7 @@ namespace SharpSCTP
         /// <summary>The largest SCTP packet sent, in bytes. Over DTLS, its plaintext limit (RFC 8261 5: 1200 fits IPv6 paths).</summary>
         public int MaxPacketSize { get; set; } = 1200;
 
-        /// <summary>The receive window advertised to the peer, in bytes. Messages are reassembled within it, so it should be larger than the largest message expected.</summary>
+        /// <summary>The receive window advertised to the peer, in bytes. Messages are reassembled within it: one larger aborts the association, as Chrome's does.</summary>
         public int ReceiveWindow { get; set; } = 1024 * 1024;
 
         /// <summary>The most bytes that may wait in the send queue before <see cref="SctpAssociation.Send(ushort, uint, ReadOnlySpan{byte}, SctpSendOptions)"/> refuses more.</summary>
