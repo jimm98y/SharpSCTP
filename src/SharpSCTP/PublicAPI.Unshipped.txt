@@ -71,6 +71,7 @@ SharpSCTP.DataChannels.DataChannelTransport.DataChannelReceived -> System.EventH
 SharpSCTP.DataChannels.DataChannelTransport.DataChannelTransport(SharpSCTP.SctpAssociation association, bool isDtlsClient) -> void
 SharpSCTP.DataChannels.DataChannelTransport.Dispose() -> void
 SharpSCTP.DataChannels.DataChannelTransport.IsDtlsClient.get -> bool
+SharpSCTP.DataChannels.DataChannelTransport.IsDtlsClient.set -> void
 SharpSCTP.DataChannels.DataChannelTransport.MaxMessageSize.get -> long
 SharpSCTP.DataChannels.DataChannelTransport.MaxMessageSize.set -> void
 SharpSCTP.SctpAssociation

@@ -51,7 +51,7 @@ namespace SharpSCTP.DataChannels
         public DataChannelTransport(SctpAssociation association, bool isDtlsClient)
         {
             Association = association ?? throw new ArgumentNullException(nameof(association));
-            IsDtlsClient = isDtlsClient;
+            _isDtlsClient = isDtlsClient;
             association.Connected += OnConnected;
             association.MessageReceived += OnMessageReceived;
             association.StreamsReset += OnStreamsReset;
@@ -62,7 +62,38 @@ namespace SharpSCTP.DataChannels
 
         public SctpAssociation Association { get; }
 
-        public bool IsDtlsClient { get; }
+        /// <summary>
+        /// Whether this side is the DTLS client. It may be set until the association connects, as a WebRTC offerer learns its
+        /// role from the answer; the channels created before then without an id are given ids of the role set.
+        /// </summary>
+        public bool IsDtlsClient
+        {
+            get => _isDtlsClient;
+            set
+            {
+                lock (_lock)
+                {
+                    if (value == _isDtlsClient)
+                        return;
+                    if (Association.State != SctpState.Closed)
+                        throw new InvalidOperationException("The DTLS role is fixed once the association connects.");
+                    _isDtlsClient = value;
+                    var allocated = new List<DataChannel>();
+                    foreach (var channel in _channels.Values)
+                        if (channel.IdAllocated)
+                            allocated.Add(channel);
+                    foreach (var channel in allocated)
+                        _channels.Remove(channel.Id);
+                    foreach (var channel in allocated)
+                    {
+                        channel.Id = AllocateId();
+                        _channels[channel.Id] = channel;
+                    }
+                }
+            }
+        }
+
+        private bool _isDtlsClient;
 
         /// <summary>The largest message the peer accepts ("a=max-message-size", RFC 8841: 65536 when not given); 0 for no limit.</summary>
         public long MaxMessageSize { get; set; } = 65536;
@@ -102,7 +133,7 @@ namespace SharpSCTP.DataChannels
                 ushort id = options.Id ?? AllocateId();
                 if (_channels.ContainsKey(id))
                     throw new InvalidOperationException("Stream " + id + " is in use by another channel.");
-                channel = new DataChannel(this, id, label, options, !options.Negotiated) { State = DataChannelState.Connecting };
+                channel = new DataChannel(this, id, label, options, !options.Negotiated) { State = DataChannelState.Connecting, IdAllocated = !options.Id.HasValue };
                 _channels[id] = channel;
             }
             if (Association.State == SctpState.Established)

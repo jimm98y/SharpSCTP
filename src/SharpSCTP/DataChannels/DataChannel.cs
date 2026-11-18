@@ -152,7 +152,11 @@ namespace SharpSCTP.DataChannels
         internal SctpSendOptions SendOptions { get; }
         internal SctpSendOptions SendOptionsBeforeAck { get; }
 
-        public ushort Id { get; }
+        public ushort Id { get; internal set; }
+
+        // of an id the transport picked, not one given: picked again of a DTLS role set later
+        internal bool IdAllocated { get; set; }
+
         public string Label { get; }
         public string Protocol { get; }
         public bool Ordered { get; }

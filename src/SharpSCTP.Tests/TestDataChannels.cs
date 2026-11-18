@@ -112,6 +112,26 @@ namespace SharpSCTP.Tests
         }
 
         [TestMethod]
+        public void TheRoleSetLaterGivesIdsOfIt()
+        {
+            using (var peers = new Peers(connect: false))
+            {
+                DataChannel a = peers.Server.CreateDataChannel("a");
+                DataChannel given = peers.Server.CreateDataChannel("given", new DataChannelOptions { Id = 5 });
+                Assert.AreEqual((ushort)1, a.Id);
+                peers.Server.IsDtlsClient = true;
+                peers.Client.IsDtlsClient = false;
+                Assert.AreEqual((ushort)0, a.Id, "picked again, even");
+                Assert.AreEqual((ushort)5, given.Id, "as given");
+                peers.Pair.ConnectBoth();
+                Assert.IsTrue(peers.ReceivedAtClient.TryTake(out DataChannel remote, 10000));
+                Assert.IsTrue(peers.ReceivedAtClient.TryTake(out DataChannel remote2, 10000));
+                CollectionAssert.AreEquivalent(new ushort[] { 0, 5 }, new[] { remote.Id, remote2.Id });
+                Assert.ThrowsExactly<InvalidOperationException>(() => peers.Server.IsDtlsClient = false);
+            }
+        }
+
+        [TestMethod]
         public void NegotiatedChannelsNeedNoDcep()
         {
             using (var peers = new Peers())
