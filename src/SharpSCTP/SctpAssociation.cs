@@ -198,6 +198,24 @@ namespace SharpSCTP
             get { lock (_lock) return _state; }
         }
 
+        /// <summary>
+        /// The peer's port, of <see cref="SctpAssociationOptions.RemotePort"/>. It may be set until the association connects,
+        /// as WebRTC learns it of the peer's description ("a=sctp-port") after the association is made.
+        /// </summary>
+        public ushort RemotePort
+        {
+            get { lock (_lock) return _options.RemotePort; }
+            set
+            {
+                lock (_lock)
+                {
+                    if (_state != SctpState.Closed || _terminated)
+                        throw new InvalidOperationException("The peer's port is fixed once the association connects.");
+                    _options.RemotePort = value;
+                }
+            }
+        }
+
         /// <summary>Streams this side may send on, as negotiated; 0 until established.</summary>
         public ushort OutboundStreams
         {

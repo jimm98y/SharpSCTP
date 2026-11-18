@@ -105,6 +105,8 @@ SharpSCTP.SctpAssociation.SetBufferedAmountLowThreshold(ushort streamId, long th
 SharpSCTP.SctpAssociation.SetStreamPriority(ushort streamId, ushort priority) -> void
 SharpSCTP.SctpAssociation.ShutdownAsync() -> System.Threading.Tasks.Task
 SharpSCTP.SctpAssociation.SmoothedRtt.get -> System.TimeSpan?
+SharpSCTP.SctpAssociation.RemotePort.get -> ushort
+SharpSCTP.SctpAssociation.RemotePort.set -> void
 SharpSCTP.SctpAssociation.State.get -> SharpSCTP.SctpState
 SharpSCTP.SctpAssociation.StateChanged -> System.EventHandler<SharpSCTP.SctpStateChangedEventArgs>
 SharpSCTP.SctpAssociation.StreamsReset -> System.EventHandler<SharpSCTP.SctpStreamsResetEventArgs>

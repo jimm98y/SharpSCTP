@@ -40,6 +40,22 @@ namespace SharpSCTP.Tests
         }
 
         [TestMethod]
+        public void ThePeersPortSetLater()
+        {
+            var b = AssociationPair.Fast();
+            b.LocalPort = 5001;
+            using (var pair = new AssociationPair(b: b))
+            {
+                // as WebRTC learns it of the peer's "a=sctp-port", once the association is made
+                pair.A.RemotePort = 5001;
+                pair.ConnectBoth();
+                Assert.AreEqual((ushort)5001, pair.A.RemotePort);
+                Assert.AreEqual(SctpState.Established, pair.B.State);
+                Assert.ThrowsExactly<InvalidOperationException>(() => pair.A.RemotePort = 5002);
+            }
+        }
+
+        [TestMethod]
         public void ConnectsOfInitsCrossing()
         {
             // as WebRTC endpoints do: both connect at once (RFC 9260 5.2.1)
