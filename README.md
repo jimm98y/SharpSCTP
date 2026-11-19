@@ -84,15 +84,6 @@ dotnet run --project src/SharpSCTP.Client -- 127.0.0.1 5000
 ```
 The client sends each line typed, and has `/bench <MiB>`, `/unordered`, `/stats`, `/close` and `/quit`. With `--bench <MiB>` it runs one throughput test and exits. With `--interleave` it offers message interleaving, which the server always offers. Both take `--verbose` to log what the association does.
 
-## Tests
-```
-dotnet test src/SharpSCTP.Tests
-```
-`TestAllocations` (net10.0) measures the bytes allocated per message in the steady state, through loss too, and fails above a few bytes. The other tests run two associations over a simulated network of delay, jitter, loss and duplication: the handshake (including crossing INITs and loss), ordering, fragmentation of messages up to 2 MiB, retransmission, partial reliability, stream reset, shutdown, abort, timeouts, heartbeats, zero checksum and message interleaving, plus the data channel layer on top.
-
-## Public API and versions
-The public API is listed in `src/SharpSCTP/PublicAPI.*.txt`, and the build checks it against the last release. The version has to say what changed, as semantic versioning has it: a breaking change needs a new major version, an addition a new minor one. See [doc/public-api.md](doc/public-api.md) for how to add to the API, remove from it, and release.
-
 ## Limits
 - Messages are delivered whole, so one larger than `ReceiveWindow` cannot be received: the association aborts, as Chrome's does. Keep the window above the largest message you accept, and advertise `a=max-message-size` no larger.
 - Without message interleaving, which browsers do not offer today, a large message holds up the messages queued behind it on all streams.
