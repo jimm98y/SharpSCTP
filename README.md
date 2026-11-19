@@ -76,13 +76,6 @@ await association.ShutdownAsync();
 
 A received message is the handler's only while it runs. `e.Data` is a `ReadOnlyMemory<byte>` over a pooled buffer, and the arguments object is reused for the next message, so a handler that keeps a message copies it (`e.Data.ToArray()`). The same holds for `DataChannelMessageEventArgs`; its `Text` is a new string, so it may be kept.
 
-## Using it in SharpWebRTC
-- **Transport.** DTLS application data on the ICE pair (the DTLS session that keys SRTP carries SCTP too) goes into `association.Receive`. The association's send delegate writes to `DtlsTransport.Send`. Set `MaxPacketSize` to the DTLS transport's `GetSendLimit()`.
-- **Roles.** `isDtlsClient` is the DTLS role the negotiation settled on. Both sides call `ConnectAsync` once DTLS is up.
-- **SDP.** `m=application 9 UDP/DTLS/SCTP webrtc-datachannel`, `a=sctp-port:5000` (`LocalPort` and `RemotePort`), and `a=max-message-size`. Set `DataChannelTransport.MaxMessageSize` to the peer's value and advertise one no larger than `ReceiveWindow`.
-- **Interleaving.** `MessageInterleaving = true` is safe to set: it is negotiated in the INIT, and a peer that does not offer I-DATA gets DATA as before.
-- **Zero checksum.** Over DTLS, `ZeroChecksum = true` is safe. It is negotiated in the INIT alone and takes effect only if the peer offers it too.
-
 ## Samples
 A server that echoes every channel's messages, and a client that chats with it, over UDP:
 ```
