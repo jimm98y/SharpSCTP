@@ -8,7 +8,7 @@ last release, as [semantic versioning](https://semver.org) has it. Three checks 
   released; Unshipped is what changed since. A public symbol missing from them is a warning, RS0016,
   until it is listed. A listed one that is gone fails the build with RS0017.
 - **Package validation.** The package is checked for its target frameworks agreeing with one another:
-  what netstandard2.0 offers, net472, net8.0 and net10.0 have to offer too. Once there is a release,
+  what netstandard2.0 offers, net472, net10.0 and net11.0 have to offer too. Once there is a release,
   the package is compared with it as well, and a binary or source breaking change fails the build
   with a CP error.
 - **The version.** Before the package is made, the version is checked against the last release

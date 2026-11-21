@@ -1,5 +1,5 @@
 # SharpSCTP
-SCTP and WebRTC data channels written in C#, for netstandard2.0, net472, net8.0 and net10.0, without any native dependencies.
+SCTP and WebRTC data channels written in C#, for netstandard2.0, net472, net10.0 and net11.0, without any native dependencies.
 
 SharpSCTP does no I/O of its own. SCTP packets the transport receives go into `SctpAssociation.Receive`, and the packets the association sends come out of a delegate. Over DTLS this is SCTP as WebRTC runs it ([RFC 8261](https://www.rfc-editor.org/rfc/rfc8261)); over UDP it is SCTP as [RFC 6951](https://www.rfc-editor.org/rfc/rfc6951) encapsulates it, which is what the samples use.
 
@@ -20,7 +20,7 @@ Extensions:
 1. Statistics: `GetStatistics()` counts packets, messages and bytes sent and received, retransmissions, fast retransmits, timeouts and abandoned messages, with the congestion and receive windows, RTT and RTO; a data channel counts its messages and bytes, as `RTCSctpTransportStats` and `RTCDataChannelStats` need.
 1. SACK-IMMEDIATELY ([RFC 7053](https://www.rfc-editor.org/rfc/rfc7053)): honored when received, and set on the data sent while a shutdown is pending, since the SHUTDOWN waits on the SACK. A message may ask for it of its own (`SctpSendOptions.SackImmediately`), as for the last of a burst.
 1. Zero checksum ([RFC 9653](https://www.rfc-editor.org/rfc/rfc9653)), opt-in, for a transport that protects its datagrams itself, such as DTLS.
-1. CRC32c in hardware where .NET 8+ has it (SSE4.2, ARM64 CRC), sliced tables elsewhere.
+1. CRC32c in hardware where .NET 10+ has it (SSE4.2, ARM64 CRC), sliced tables elsewhere.
 1. No allocations in the steady state: packets, messages and chunks are pooled, packets are parsed in place, and buffers come from the shared array pool. This covers sending, receiving, SACKs, retransmission and reassembly, with or without interleaving, and data channel binary and text messages.
 
 WebRTC data channels, [RFC 8831](https://www.rfc-editor.org/rfc/rfc8831) and DCEP [RFC 8832](https://www.rfc-editor.org/rfc/rfc8832):

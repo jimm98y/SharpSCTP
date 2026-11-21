@@ -11,7 +11,7 @@
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<RepositoryUrl>https://github.com/jimm98y/SharpSCTP</RepositoryUrl>
 		<RepositoryType>git</RepositoryType>
-		<PackageTags>sctp;webrtc;datachannel;dcep;netstandard20;net10</PackageTags>
+		<PackageTags>sctp;webrtc;datachannel;dcep;netstandard20;net10;net11</PackageTags>
 		<NeutralLanguage>en-US</NeutralLanguage>
 		<!-- of the API's compatibility, not of each release: it changes only of a breaking one, the major version, or before 1.0 the minor -->
 		<_VersionCore>$([System.Text.RegularExpressions.Regex]::Match('$(Version)', '^\d+\.\d+\.\d+').Value)</_VersionCore>
