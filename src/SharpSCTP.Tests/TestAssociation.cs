@@ -209,6 +209,67 @@ namespace SharpSCTP.Tests
             }
         }
 
+        /// <summary>
+        /// A receiver of more held than its window, as of retransmissions sent past it (RFC 9260 6.1 lets them be), and the
+        /// chunk that fills the gap at the head of an ordered stream arriving: it is to be taken, and every message held
+        /// behind it delivered - not the association aborted as of a message larger than the window. Its own message is of
+        /// a fraction of the window.
+        /// </summary>
+        /// <remarks>
+        /// Met on a data channel at a few hundred Mbit/s: a burst lost of a socket's buffer overrun, fast retransmits, and a
+        /// window of 1 MB of messages of 64 KB aborted "a message larger than the receive window". A sender that respects
+        /// the window does not get the receiver there of a simulated link's loss, so the window is shrunk under what is held.
+        /// </remarks>
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void TheChunkThatFillsTheGapIsTakenOfAWindowOverfull(bool interleaving)
+        {
+            const int size = 8 * 1024, count = 40;
+            var options = AssociationPair.Fast();
+            options.ReceiveWindow = 256 * 1024;
+            options.MessageInterleaving = interleaving;
+            using (var pair = new AssociationPair(options, options))
+            {
+                pair.ConnectA();
+                var received = Collect(pair.B);
+                SctpClosedEventArgs closed = null;
+                pair.B.Closed += (s, e) => closed = e;
+
+                // every copy of the first DATA chunk held back, so all after it wait at the receiver
+                uint head = 0;
+                bool holding = true;
+                pair.AtoB.Drop = p =>
+                {
+                    if (p.Length < 20 || (p[12] != 0 && p[12] != 64))
+                        return false;
+                    uint tsn = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(p.AsSpan(16));
+                    if (head == 0)
+                        head = tsn;
+                    return Volatile.Read(ref holding) && tsn == head;
+                };
+                for (int i = 0; i < count; i++)
+                    pair.A.Send(0, 53, Message(i, size));
+                Assert.IsTrue(Wait.Until(() => options.ReceiveWindow - pair.B.GetStatistics().ReceiveWindow > 128 * 1024, 20000),
+                    "the receiver should hold the messages after the one held back");
+                Assert.AreEqual(0, received.Count);
+
+                // the receiver's window under what it holds (the association's own copy of the options)
+                var own = (SctpAssociationOptions)typeof(SctpAssociation)
+                    .GetField("_options", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                    .GetValue(pair.B);
+                own.ReceiveWindow = 64 * 1024;
+
+                // the head's retransmission through
+                Volatile.Write(ref holding, false);
+                Assert.IsTrue(Wait.Until(() => received.Count == count || closed != null, 30000), "received " + received.Count);
+                Assert.IsNull(closed, closed == null ? null : $"closed: {closed.Reason} ({closed.Message})");
+                int expected = 0;
+                foreach (var m in received)
+                    CollectionAssert.AreEqual(Message(expected++, size), m.Data);
+            }
+        }
+
         [TestMethod]
         public void UnorderedMessagesAllArrive()
         {

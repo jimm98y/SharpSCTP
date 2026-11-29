@@ -147,8 +147,13 @@ namespace SharpSCTP
             }
             else
             {
-                // as dcsctp: nothing is deliverable to make room, so a message larger than the window would never complete
-                if (_receiveBuffered + payload.Length > _options.ReceiveWindow)
+                // As dcsctp: a message larger than the window would never complete, as nothing of it is deliverable to make
+                // room. Of that message alone, not of all that is held: a chunk lost of an ordered stream holds every message
+                // after it, and of a window full of them the chunk that fills the gap - the next in sequence, or a gap's of
+                // a fast retransmit - is the one that lets them all be delivered. It aborted the association instead, of a
+                // window of 1 MB and messages of 64 KB, of loss on a data channel at a few hundred Mbit/s.
+                if (_receiveBuffered + payload.Length > _options.ReceiveWindow
+                    && HeldOfMessage(stream, unordered, idata, key) + payload.Length > _options.ReceiveWindow)
                 {
                     AbortLocally("a message larger than the receive window, " + _options.ReceiveWindow + " bytes", cause: ErrorCauseCode.OutOfResource);
                     return true;
@@ -283,6 +288,26 @@ namespace SharpSCTP
             while (i > 0 && Serial.Gt(list[i - 1].FragmentKey, data.FragmentKey))
                 i--;
             list.Insert(i, data);
+        }
+
+        /// <summary>
+        /// The bytes held of the message a fragment is of: an ordered message's of its SSN or MID, an unordered I-DATA
+        /// message's of its MID. Unordered DATA has no key of its message, only runs of TSNs: of it, all its stream holds.
+        /// </summary>
+        private static long HeldOfMessage(InboundStream stream, bool unordered, bool idata, uint key)
+        {
+            List<DataChunk> fragments;
+            if (!unordered)
+                stream.Ordered.TryGetValue(key, out fragments);
+            else if (idata)
+                stream.UnorderedByMid.TryGetValue(key, out fragments);
+            else
+                fragments = stream.Unordered;
+            long held = 0;
+            if (fragments != null)
+                foreach (DataChunk fragment in fragments)
+                    held += fragment.UserData.Length;
+            return held;
         }
 
         private void AddOrdered(InboundStream stream, DataChunk data)
