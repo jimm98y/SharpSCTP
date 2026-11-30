@@ -105,9 +105,54 @@ namespace SharpSCTP
         {
             if (message.Queued || message.LiveChunks > 0 || message.Data == null)
                 return;
-            ArrayPool<byte>.Shared.Return(message.Data);
+            ReturnData(message.Data);
             message.Data = null;
             _messagePool.Push(message);
+        }
+
+        // The buffers of messages acknowledged, kept of the association for those to come: of each size of a power of two
+        // of 256 bytes to 64 KB, as many as MaxSpareData bytes of all - of the array pool's alone, each rented of the thread
+        // that sends and returned of the one a SACK comes of, so of neither's own cache: of 1000 data channels of 30
+        // messages a second, 4 in 10 a new array, all that a data channel allocated. Of the association's lock.
+        private const int SpareDataClasses = 9, MinSpareData = 256, MaxSpareData = 256 * 1024;
+        private readonly Stack<byte[]>[] _spareData = new Stack<byte[]>[SpareDataClasses];
+        private int _spareDataBytes;
+
+        // of a length, its size: 256 << the class; -1 of none of the sizes kept
+        private static int DataClass(int length)
+        {
+            int size = MinSpareData;
+            for (int c = 0; c < SpareDataClasses; c++, size <<= 1)
+            {
+                if (length <= size)
+                    return c;
+            }
+            return -1;
+        }
+
+        private byte[] RentData(int length)
+        {
+            int c = DataClass(length);
+            if (c >= 0 && _spareData[c] is { Count: > 0 } spare)
+            {
+                byte[] buffer = spare.Pop();
+                _spareDataBytes -= buffer.Length;
+                return buffer;
+            }
+            // of the pool, of a size of its own of a power of two too: of the class's size, to be kept
+            return ArrayPool<byte>.Shared.Rent(c >= 0 ? MinSpareData << c : length);
+        }
+
+        private void ReturnData(byte[] buffer)
+        {
+            int c = DataClass(buffer.Length);
+            if (c >= 0 && buffer.Length == MinSpareData << c && _spareDataBytes + buffer.Length <= MaxSpareData)
+            {
+                (_spareData[c] ??= new Stack<byte[]>()).Push(buffer);
+                _spareDataBytes += buffer.Length;
+                return;
+            }
+            ArrayPool<byte>.Shared.Return(buffer);
         }
 
         private void Release(OutboundChunk chunk)
@@ -292,7 +337,7 @@ namespace SharpSCTP
             OutboundMessage message = _messagePool.Count > 0 ? _messagePool.Pop() : new OutboundMessage();
             message.StreamId = streamId;
             message.Ppid = ppid;
-            message.Data = ArrayPool<byte>.Shared.Rent(data.Length);
+            message.Data = RentData(data.Length);
             data.CopyTo(message.Data);
             message.Length = data.Length;
             message.Offset = 0;
