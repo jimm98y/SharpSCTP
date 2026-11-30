@@ -186,6 +186,8 @@ namespace SharpSCTP
     {
         private readonly Timer _timer;
         private long _due;
+        // when the Timer is set to fire, of Clock.Now; long.MaxValue of none set. Of the association's lock, as the rest.
+        private long _armedFor = long.MaxValue;
         private bool _disposed;
 
         public SctpTimer(Action<SctpTimer> callback)
@@ -198,14 +200,22 @@ namespace SharpSCTP
         /// <summary>Times this timer has fired since it was last reset by <see cref="Reset"/>, for its backoff.</summary>
         public int Fired { get; set; }
 
+        /// <remarks>
+        /// The Timer is set again only of a time sooner than it is set for: of later, it fires as it is set, and
+        /// <see cref="TryConsume"/> sets it again for the rest. T3-rtx is started again of every SACK of new data, and the
+        /// SACK timer stopped of every SACK sent: of a Timer.Change of each, the timer queue set its own timer again of
+        /// each, of a data channel of 1000 associations most of the CPU of the timers.
+        /// </remarks>
         public void Start(long milliseconds)
         {
             if (_disposed)
                 return;
             milliseconds = Math.Max(1, milliseconds);
             IsRunning = true;
-            _due = Clock.Now + milliseconds;
-            _timer.Change(milliseconds, Timeout.Infinite);
+            long now = Clock.Now;
+            _due = now + milliseconds;
+            if (_armedFor > _due)
+                Arm(now, milliseconds);
         }
 
         public void StartIfStopped(long milliseconds)
@@ -214,11 +224,10 @@ namespace SharpSCTP
                 Start(milliseconds);
         }
 
+        /// <summary>Stopped: the Timer left as it is set, its fire then doing nothing (<see cref="TryConsume"/>).</summary>
         public void Stop()
         {
             IsRunning = false;
-            if (!_disposed)
-                _timer.Change(Timeout.Infinite, Timeout.Infinite);
         }
 
         public void Reset()
@@ -227,20 +236,31 @@ namespace SharpSCTP
             Fired = 0;
         }
 
-        /// <summary>Whether the fire is due: then the timer stops. A timer fired early is rearmed for the rest.</summary>
+        /// <summary>
+        /// Of the Timer's fire: whether the timer is due, and then it stops. Of a timer fired early - started again later
+        /// meanwhile - set again for the rest; of one stopped, nothing.
+        /// </summary>
         public bool TryConsume()
         {
+            _armedFor = long.MaxValue;
             if (!IsRunning || _disposed)
                 return false;
-            long remaining = _due - Clock.Now;
+            long now = Clock.Now;
+            long remaining = _due - now;
             if (remaining > 1)
             {
-                _timer.Change(remaining, Timeout.Infinite);
+                Arm(now, remaining);
                 return false;
             }
             IsRunning = false;
             Fired++;
             return true;
+        }
+
+        private void Arm(long now, long milliseconds)
+        {
+            _armedFor = now + milliseconds;
+            _timer.Change(milliseconds, Timeout.Infinite);
         }
 
         public void Dispose()
