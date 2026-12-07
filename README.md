@@ -1,6 +1,8 @@
 # SharpSCTP
 SCTP and WebRTC data channels written in C#, for netstandard2.0, net472, net10.0 and net11.0, without any native dependencies.
 
+[![NuGet version](https://img.shields.io/nuget/v/SharpSCTP.svg?style=flat-square)](https://www.nuget.org/packages/SharpSCTP)
+
 SharpSCTP does no I/O of its own. SCTP packets the transport receives go into `SctpAssociation.Receive`, and the packets the association sends come out of a delegate. Over DTLS this is SCTP as WebRTC runs it ([RFC 8261](https://www.rfc-editor.org/rfc/rfc8261)); over UDP it is SCTP as [RFC 6951](https://www.rfc-editor.org/rfc/rfc6951) encapsulates it, which is what the samples use.
 
 ## What it implements
